@@ -25,7 +25,7 @@ app.use(
 );
 
 // Better Auth handler (MUST be before express.json)
-app.all("/api/auth/*", (req, res) => {
+app.all("/api/auth/{*splat}", (req, res) => {
   const auth = getAuth();
   return toNodeHandler(auth)(req, res);
 });
