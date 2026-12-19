@@ -13,22 +13,22 @@ import {
   deleteProduct,
 } from "./products.controller.js";
 
-const router = Router();
+const productsRoutes = Router();
 
 // Public routes
-router.get("/", getProducts);
-router.get("/featured", getFeaturedProducts);
-router.get("/trending", getTrendingProducts);
-router.get("/meta", getProductMeta);
-router.get("/creators", getFeaturedCreators);
+productsRoutes.get("/", getProducts);
+productsRoutes.get("/featured", getFeaturedProducts);
+productsRoutes.get("/trending", getTrendingProducts);
+productsRoutes.get("/meta", getProductMeta);
+productsRoutes.get("/creators", getFeaturedCreators);
 
 // Seller protected routes (placed before /:id)
-router.get("/seller/my-products", verifyToken, verifySeller, getMyProducts);
-router.post("/", verifyToken, verifySeller, createProduct);
-router.patch("/:id", verifyToken, verifySeller, updateProduct);
-router.delete("/:id", verifyToken, verifySeller, deleteProduct);
+productsRoutes.get("/seller/my-products", verifyToken, verifySeller, getMyProducts);
+productsRoutes.post("/", verifyToken, verifySeller, createProduct);
+productsRoutes.patch("/:id", verifyToken, verifySeller, updateProduct);
+productsRoutes.delete("/:id", verifyToken, verifySeller, deleteProduct);
 
 // Single public product detail
-router.get("/:id", getProductById);
+productsRoutes.get("/:id", getProductById);
 
-export default router;
+export default productsRoutes;

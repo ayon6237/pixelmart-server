@@ -10,17 +10,17 @@ import {
   deleteReview,
 } from "./reviews.controller.js";
 
-const router = Router();
+const reviewsRoutes = Router();
 
 // Public
-router.get("/recent", getRecentReviews);
-router.get("/product/:productId", getProductReviews);
+reviewsRoutes.get("/recent", getRecentReviews);
+reviewsRoutes.get("/product/:productId", getProductReviews);
 
 // Protected
-router.get("/my-reviews", verifyToken, getMyReviews);
-router.get("/seller", verifyToken, verifySeller, getSellerReviews);
-router.post("/", verifyToken, createReview);
-router.patch("/:id", verifyToken, updateReview);
-router.delete("/:id", verifyToken, deleteReview);
+reviewsRoutes.get("/my-reviews", verifyToken, getMyReviews);
+reviewsRoutes.get("/seller", verifyToken, verifySeller, getSellerReviews);
+reviewsRoutes.post("/", verifyToken, createReview);
+reviewsRoutes.patch("/:id", verifyToken, updateReview);
+reviewsRoutes.delete("/:id", verifyToken, deleteReview);
 
-export default router;
+export default reviewsRoutes;

@@ -6,10 +6,10 @@ import {
   getSellerPublicProfile,
 } from "./sellers.controller.js";
 
-const router = Router();
+const sellersRoutes = Router();
 
-router.post("/apply", verifyToken, applyForSeller);
-router.get("/my-application", verifyToken, getMyApplication);
-router.get("/:id/profile", getSellerPublicProfile);
+sellersRoutes.post("/apply", verifyToken, applyForSeller);
+sellersRoutes.get("/my-application", verifyToken, getMyApplication);
+sellersRoutes.get("/:id/profile", getSellerPublicProfile);
 
-export default router;
+export default sellersRoutes;

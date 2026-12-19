@@ -4,6 +4,10 @@ import jwt from "jsonwebtoken";
 import { toNodeHandler } from "better-auth/node";
 import { getAuth } from "./config/auth.js";
 import { verifyToken } from "./middlewares/authMiddleware.js";
+import productsRoutes from "./modules/products/products.routes.js";
+import reviewsRoutes from "./modules/reviews/reviews.routes.js";
+import sellersRoutes from "./modules/seller/sellers.routes.js";
+
 
 const app = express();
 
@@ -59,5 +63,10 @@ app.post("/api/jwt", verifyToken, (req, res) => {
 app.get("/api/users/me", verifyToken, (req, res) => {
   res.json({ success: true, user: req.user });
 });
+
+
+app.use("/api/products", productsRoutes);
+app.use("/api/reviews", reviewsRoutes);
+app.use("/api/sellers", sellersRoutes);
 
 export default app;
