@@ -7,6 +7,8 @@ import { verifyToken } from "./middlewares/authMiddleware.js";
 import productsRoutes from "./modules/products/products.routes.js";
 import reviewsRoutes from "./modules/reviews/reviews.routes.js";
 import sellersRoutes from "./modules/seller/sellers.routes.js";
+import ordersRoute from "./modules/orders/orders.routes.js";
+import aiRoute from "./modules/ai/ai.routes.js";
 
 
 const app = express();
@@ -68,5 +70,8 @@ app.get("/api/users/me", verifyToken, (req, res) => {
 app.use("/api/products", productsRoutes);
 app.use("/api/reviews", reviewsRoutes);
 app.use("/api/sellers", sellersRoutes);
+
+app.use("/api/orders", ordersRoute);
+app.use("/api/ai", aiRoute);
 
 export default app;
