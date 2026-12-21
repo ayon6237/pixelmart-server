@@ -9,6 +9,9 @@ import reviewsRoutes from "./modules/reviews/reviews.routes.js";
 import sellersRoutes from "./modules/seller/sellers.routes.js";
 import ordersRoute from "./modules/orders/orders.routes.js";
 import aiRoute from "./modules/ai/ai.routes.js";
+import usersRoute from "./modules/users/users.routes.js";
+import dashboardRoute from "./modules/dashboard/dashboard.routes.js";
+import adminRoute from "./modules/admin/admin.routes.js";
 
 
 const app = express();
@@ -73,5 +76,9 @@ app.use("/api/sellers", sellersRoutes);
 
 app.use("/api/orders", ordersRoute);
 app.use("/api/ai", aiRoute);
+
+app.use("/api/users", usersRoute);
+app.use("/api/dashboard", dashboardRoute);
+app.use("/api/admin", adminRoute);
 
 export default app;

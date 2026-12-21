@@ -68,12 +68,13 @@ export function getAuth() {
       updateAge: 60 * 60 * 24, // 1 day
     },
     advanced: {
-      useSecureCookies: isProd,
-      defaultCookieAttributes: {
-        sameSite: isProd ? "none" : "lax",
-        secure: isProd,
-        httpOnly: true,
-      },
+      useSecureCookies: process.env.NODE_ENV === "production",
+    defaultCookieAttributes: {
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      secure: process.env.NODE_ENV === "production",
+      httpOnly: true,
+      path: "/",
+    },
     },
   });
 

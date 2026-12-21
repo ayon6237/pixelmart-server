@@ -16,7 +16,7 @@ export const verifyToken = async (req, res, next) => {
     const db = getDB();
     let userId = null;
 
-    // 1. Check Bearer JWT first
+    // 1. Check Bearer JWT first (expired/invalid hole cookie fallback try korbe)
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
       const token = authHeader.split(" ")[1];
@@ -24,13 +24,7 @@ export const verifyToken = async (req, res, next) => {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         userId = decoded.userId || decoded.id;
       } catch (err) {
-        return res.status(401).json({
-          success: false,
-          message:
-            err.name === "TokenExpiredError"
-              ? "Session token expired. Please log in again."
-              : "Invalid authentication token.",
-        });
+        userId = null;
       }
     }
 
