@@ -13,30 +13,53 @@ import usersRoute from "./modules/users/users.routes.js";
 import dashboardRoute from "./modules/dashboard/dashboard.routes.js";
 import adminRoute from "./modules/admin/admin.routes.js";
 
-
 const app = express();
 
+// Vercel reverse proxy-er pichone secure cookie thikmoto kaj korar jonno
+app.set("trust proxy", 1);
+
+const cleanUrl = (url) => (url || "").trim().replace(/\/+$/, "");
+
+const clientOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map(cleanUrl)
+  .filter(Boolean);
+
 const allowedOrigins = [
-  "http://localhost:3000",
-  process.env.CLIENT_URL,
-].filter(Boolean);
+  ...new Set(["http://localhost:3000", ...clientOrigins]),
+];
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(cleanUrl(origin))) {
         return callback(null, true);
       }
-      return callback(new Error("Not allowed by CORS"));
+      console.warn("CORS blocked origin:", origin);
+      return callback(null, false);
     },
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    optionsSuccessStatus: 204,
   })
 );
 
 // Better Auth handler (MUST be before express.json)
-app.all("/api/auth/{*splat}", (req, res) => {
-  const auth = getAuth();
-  return toNodeHandler(auth)(req, res);
+app.all("/api/auth/{*splat}", async (req, res, next) => {
+  try {
+    const auth = getAuth();
+    return await toNodeHandler(auth)(req, res);
+  } catch (error) {
+    console.error("Better Auth handler error:", error);
+    if (!res.headersSent) {
+      return res.status(500).json({
+        success: false,
+        message: "Authentication service error.",
+      });
+    }
+    return next(error);
+  }
 });
 
 app.use(express.json());
@@ -49,19 +72,36 @@ app.get("/", (_req, res) => {
   });
 });
 
-// Issue JWT from verified Better Auth session (for Express API calls)
+// Issue JWT from verified Better Auth session / cookie / sessionToken fallback
 app.post("/api/jwt", verifyToken, (req, res) => {
-  const token = jwt.sign(
-    { userId: req.user.id, email: req.user.email, role: req.user.role },
-    process.env.JWT_SECRET,
-    { expiresIn: "7d" }
-  );
+  try {
+    const secret = (process.env.JWT_SECRET || "").trim();
+    if (!secret) {
+      console.error("/api/jwt error: JWT_SECRET is missing");
+      return res.status(500).json({
+        success: false,
+        message: "Server configuration error: JWT secret missing.",
+      });
+    }
 
-  res.json({
-    success: true,
-    token,
-    user: req.user,
-  });
+    const token = jwt.sign(
+      { userId: req.user.id, email: req.user.email, role: req.user.role },
+      secret,
+      { expiresIn: "7d" }
+    );
+
+    return res.json({
+      success: true,
+      token,
+      user: req.user,
+    });
+  } catch (error) {
+    console.error("/api/jwt error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to issue JWT token.",
+    });
+  }
 });
 
 // Get currently authenticated user (reload-safe profile check)
@@ -69,16 +109,23 @@ app.get("/api/users/me", verifyToken, (req, res) => {
   res.json({ success: true, user: req.user });
 });
 
-
 app.use("/api/products", productsRoutes);
 app.use("/api/reviews", reviewsRoutes);
 app.use("/api/sellers", sellersRoutes);
-
 app.use("/api/orders", ordersRoute);
 app.use("/api/ai", aiRoute);
-
 app.use("/api/users", usersRoute);
 app.use("/api/dashboard", dashboardRoute);
 app.use("/api/admin", adminRoute);
+
+// Global error handler (clean JSON error + Vercel log)
+app.use((err, _req, res, next) => {
+  console.error("Unhandled server error:", err);
+  if (res.headersSent) return next(err);
+  res.status(err.status || 500).json({
+    success: false,
+    message: err.message || "Internal server error.",
+  });
+});
 
 export default app;
