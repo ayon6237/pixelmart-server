@@ -4,34 +4,52 @@ import { getDB } from "./db.js";
 
 let authInstance = null;
 
+const cleanUrl = (url) => (url || "").trim().replace(/\/+$/, "");
+
 export function getAuth() {
   if (authInstance) return authInstance;
 
   const db = getDB();
-  const isProd = process.env.NODE_ENV === "production";
+  const isProd =
+    process.env.NODE_ENV === "production" ||
+    process.env.VERCEL === "1" ||
+    Boolean(process.env.VERCEL_URL);
+
+  const clientOrigins = (process.env.CLIENT_URL || "")
+    .split(",")
+    .map(cleanUrl)
+    .filter(Boolean);
+
+  const baseURL =
+    cleanUrl(process.env.BETTER_AUTH_URL) ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${cleanUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL)}`
+      : "http://localhost:5000");
+
+  const googleClientId = (process.env.GOOGLE_CLIENT_ID || "").trim();
+  const googleClientSecret = (process.env.GOOGLE_CLIENT_SECRET || "").trim();
+  const hasGoogleOAuth = Boolean(googleClientId && googleClientSecret);
 
   authInstance = betterAuth({
     database: mongodbAdapter(db),
-    secret: process.env.BETTER_AUTH_SECRET,
-    baseURL: process.env.BETTER_AUTH_URL || "http://localhost:5000",
+    secret: (process.env.BETTER_AUTH_SECRET || "").trim(),
+    baseURL,
     trustedOrigins: [
-      "http://localhost:3000",
-      process.env.CLIENT_URL,
-    ].filter(Boolean),
+      ...new Set(["http://localhost:3000", ...clientOrigins]),
+    ],
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: false,
       minPasswordLength: 6,
     },
-    socialProviders: {
-      google: {
-        clientId: process.env.GOOGLE_CLIENT_ID || "",
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
-        enabled: Boolean(
-          process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-        ),
-      },
-    },
+    socialProviders: hasGoogleOAuth
+      ? {
+          google: {
+            clientId: googleClientId,
+            clientSecret: googleClientSecret,
+          },
+        }
+      : {},
     user: {
       additionalFields: {
         role: {
@@ -68,13 +86,13 @@ export function getAuth() {
       updateAge: 60 * 60 * 24, // 1 day
     },
     advanced: {
-      useSecureCookies: process.env.NODE_ENV === "production",
-    defaultCookieAttributes: {
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      secure: process.env.NODE_ENV === "production",
-      httpOnly: true,
-      path: "/",
-    },
+      useSecureCookies: isProd,
+      defaultCookieAttributes: {
+        sameSite: isProd ? "none" : "lax",
+        secure: isProd,
+        httpOnly: true,
+        path: "/",
+      },
     },
   });
 
