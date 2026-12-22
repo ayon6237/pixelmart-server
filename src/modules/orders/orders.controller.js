@@ -2,13 +2,19 @@ import Stripe from "stripe";
 import { ObjectId } from "mongodb";
 import { getDB } from "../../config/db.js";
 
-const toObjectId = (id) => (ObjectId.isValid(id) ? new ObjectId(id) : null);
+const toObjectId = (id) => {
+  const idStr = String(id || "").trim();
+  return /^[0-9a-fA-F]{24}$/.test(idStr) && ObjectId.isValid(idStr)
+    ? new ObjectId(idStr)
+    : null;
+};
 
 const getStripe = () => {
-  if (!process.env.STRIPE_SECRET_KEY) {
+  const secretKey = (process.env.STRIPE_SECRET_KEY || "").trim();
+  if (!secretKey) {
     throw new Error("STRIPE_SECRET_KEY is not configured in environment variables.");
   }
-  return new Stripe(process.env.STRIPE_SECRET_KEY);
+  return new Stripe(secretKey);
 };
 
 // POST /api/orders/create-checkout-session (Buyer / Logged-in user)
@@ -52,7 +58,7 @@ export const createCheckoutSession = async (req, res) => {
       }
 
       const unitPrice =
-        prod.discountPrice !== null && prod.discountPrice < prod.price
+        prod.discountPrice != null && Number(prod.discountPrice) < Number(prod.price)
           ? Number(prod.discountPrice)
           : Number(prod.price);
 
@@ -125,7 +131,10 @@ export const createCheckoutSession = async (req, res) => {
     const orderId = insertResult.insertedId.toString();
 
     const stripe = getStripe();
-    const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
+    const clientUrl = (process.env.CLIENT_URL || "http://localhost:3000")
+      .split(",")[0]
+      .trim()
+      .replace(/\/+$/, "");
 
     const lineItems = orderItems.map((item) => ({
       price_data: {
@@ -140,19 +149,28 @@ export const createCheckoutSession = async (req, res) => {
       quantity: 1,
     }));
 
-    const session = await stripe.checkout.sessions.create({
-      payment_method_types: ["card"],
-      mode: "payment",
-      customer_email: req.user.email,
-      line_items: lineItems,
-      metadata: {
-        orderId,
-        buyerId: req.user.id,
-        couponCode: appliedCoupon || "",
-      },
-      success_url: `${clientUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}&order_id=${orderId}`,
-      cancel_url: `${clientUrl}/payment/cancelled?order_id=${orderId}`,
-    });
+    let session;
+    try {
+      session = await stripe.checkout.sessions.create({
+        // Card-only rakhte allowed_payment_method_types use kora hoyeche
+        // (Dashboard default sob methods dekhate ei line ta remove kore dio)
+        allowed_payment_method_types: ["card"],
+        mode: "payment",
+        customer_email: req.user.email,
+        line_items: lineItems,
+        metadata: {
+          orderId,
+          buyerId: req.user.id,
+          couponCode: appliedCoupon || "",
+        },
+        success_url: `${clientUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}&order_id=${orderId}`,
+        cancel_url: `${clientUrl}/payment/cancelled?order_id=${orderId}`,
+      });
+    } catch (stripeError) {
+      // Stripe session fail hole pending order MongoDB-te jome thakbe na
+      await db.collection("orders").deleteOne({ _id: insertResult.insertedId }).catch(() => {});
+      throw stripeError;
+    }
 
     await db.collection("orders").updateOne(
       { _id: insertResult.insertedId },
@@ -240,12 +258,19 @@ export const verifyStripePayment = async (req, res) => {
     );
 
     // Increment totalSales for each purchased product
-    const bulkProductOps = order.items.map((item) => ({
-      updateOne: {
-        filter: { _id: new ObjectId(item.productId) },
-        update: { $inc: { totalSales: 1 } },
-      },
-    }));
+    const bulkProductOps = order.items
+      .map((item) => {
+        const prodObjId = toObjectId(item.productId);
+        if (!prodObjId) return null;
+        return {
+          updateOne: {
+            filter: { _id: prodObjId },
+            update: { $inc: { totalSales: 1 } },
+          },
+        };
+      })
+      .filter(Boolean);
+
     if (bulkProductOps.length > 0) {
       await db.collection("products").bulkWrite(bulkProductOps);
     }
